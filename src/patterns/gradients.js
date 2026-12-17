@@ -37,18 +37,33 @@ export default {
       return /\b(red|blue|green|yellow|orange|purple|violet|indigo|cyan|magenta|pink|black|white|gray|grey|brown|teal|navy|aqua|lime|silver|gold|maroon|olive|fuchsia|coral|crimson|salmon|tomato|currentcolor)\b/i.test(bgImg);
     }
 
+    // A gradient whose stops are all one color is a solid fill, e.g. the
+    // linear-gradient(c, c) layers animated through background-size for hover
+    // underlines. True if any gradient in the value has two different colors.
+    function hasColorTransition(bgImg) {
+      const gradientRe = /gradient\(((?:[^()]|\([^()]*\))*)\)/g;
+      const colorRe = /(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)|#[0-9a-f]{3,8}\b/gi;
+      let m, parsed = false;
+      while ((m = gradientRe.exec(bgImg)) !== null) {
+        parsed = true;
+        const colors = new Set((m[1].match(colorRe) || []).map(c => c.replace(/\s+/g, '')));
+        if (colors.size !== 1) return true;
+      }
+      return !parsed;
+    }
+
     let bgElements = 0;
     let textElements = 0;
     let conic = 0;
     for (const el of visible) {
       const cs = getComputedStyle(el);
       const bgImg = cs.backgroundImage || '';
-      if (/gradient\(/.test(bgImg) && hasVisibleStop(bgImg)) {
+      if (/gradient\(/.test(bgImg) && hasVisibleStop(bgImg) && hasColorTransition(bgImg)) {
         bgElements++;
         if (/conic-gradient/.test(bgImg)) conic++;
       }
       if ((cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text')
-          && /gradient\(/.test(bgImg) && hasVisibleStop(bgImg)) {
+          && /gradient\(/.test(bgImg) && hasVisibleStop(bgImg) && hasColorTransition(bgImg)) {
         textElements++;
       }
     }
@@ -61,7 +76,7 @@ export default {
       const heroBg = cs.backgroundImage || '';
       if (fontSize >= 40 && cs.textAlign === 'center'
           && (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text')
-          && /gradient\(/.test(heroBg) && hasVisibleStop(heroBg)) {
+          && /gradient\(/.test(heroBg) && hasVisibleStop(heroBg) && hasColorTransition(heroBg)) {
         bigHeroGradientText = true;
       }
     }
